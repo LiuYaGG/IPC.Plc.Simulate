@@ -16,6 +16,20 @@
 | RKC COM-ME-2 | TCP 44818 | DATA/0/1、MAP/0、INCOUNT/0、OUTCOUNT/0。INPUT 和 OUTPUT 只读。按槽位顺序取 DATA 的通道值生成 256 字节快照，空余补零。MAP 可读写，未实现现场模块的自动重映射。 |
 | INVT GD350 显式 | TCP 44818 | 只读 Identity 和输入 Assembly 70–77。StatusWord 与 Fault、RunningForward 共享位。按客户端所选 Assembly 返回 4、6 或 24 字节，不执行启停或变频器控制。 |
 
+## 罗克韦尔与 HslCommunication
+
+Logix 支持非连接消息和 Class 3 显式连接，PCCC 支持通过 Class 3 执行文件读写。每条 TCP 会话可打开一条显式连接，断开后需要重新建立。以下示例用 HslCommunication 11.7.0 和模拟器自带点表在本机验证。
+
+| 操作 | Hsl 客户端调用 | 预期结果 |
+|---|---|---|
+| 写入后回读 | `Write("Program:MainProgram.Speed", 25.69f)`，再调用 `ReadFloat("Program:MainProgram.Speed")` | 25.69 |
+| 数组偏移读取 | `ReadInt32("Values[1]", 3)` | 20、30、40 |
+| 默认 BOOL 数组 | `ReadBool("i=Flags[0]", 8)` | 依次为 1、0、1、0、0、1、0、1 |
+| 读取字符串 | `ReadString("Message")` | Logix |
+| PCCC 浮点读取 | 在 PCCC 页启动设备，用 `AllenBradleyPcccNet` 调用 `ReadFloat("F8:0")` | 25.5 |
+
+Logix 的 `Message.LEN` 和 `Message.DATA[0]` 自动映射到同一个 STRING，无需另建成员。容量为 82 字节，中文按 UTF-8 字节数计算。读取单个 STRING 时元素数填 1。大数组请使用支持分片的单标签读取，避免在多地址批读中请求单项超过 4096 字节的数据。
+
 ## 字符串和相邻地址
 
 西门子 STRING 使用两个头字节，分别保存最大长度与当前长度。默认最大长度 32。扩展参数 `stringLength=64;DB1.DBB20=12` 将全局容量设为 64，单独将 DB1.DBB20 设为 12。允许容量 1–254。相邻点会进一步限制容量，避免写入覆盖后续点。界面编辑超限文本或客户端写入超过容量的完整 STRING 时会报错。客户端原始字节写入会直接修改 PLC 内存，需自行保证地址范围。三菱和欧姆龙的界面字符串预留 82 字节，请为其留出 41 个字。

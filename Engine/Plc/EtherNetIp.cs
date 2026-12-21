@@ -11,6 +11,7 @@ internal sealed partial class EtherNetIp : MemoryProtocol
         public CancellationToken Token { get; } = ct;
         public uint Handle;
         public IoChannel? Channel;
+        public ExplicitLink? Explicit;
         public void Dispose() => Channel?.Dispose();
     }
 
@@ -131,8 +132,9 @@ internal sealed partial class EtherNetIp : MemoryProtocol
                         data = q;
                         break;
                     case 0x6F:
+                    case 0x70 when d.Index is 5 or 7:
                         if (session.Handle == 0 || session.Handle != Wire.U32(head, 4)) { status = 0x64; break; }
-                        try { data = ProcessCpf(d, session, q); }
+                        try { data = command == 0x70 ? ProcessConnected(d, session, q) : ProcessCpf(d, session, q); }
                         catch (Exception e) when (e is ArgumentException or FormatException or OverflowException or IndexOutOfRangeException or InvalidDataException)
                         {
                             d.Log("CIP 请求错误 " + e.Message);
@@ -207,11 +209,17 @@ internal sealed partial class EtherNetIp : MemoryProtocol
             {
                 if (service == 0x52)
                 {
+                    if (body.Length < 4) return Error(service, 0x13);
                     int n = Wire.U16(body, 2);
                     int route = 4 + n + (n & 1);
-                    if (route + 2 + body[route] * 2 != body.Length) return Error(service, 4);
-                    return Success(service, Service(d, session, body[4..(4 + n)], depth + 1));
+                    if (n < 2 || route + 2 > body.Length || route + 2 + body[route] * 2 != body.Length) return Error(service, 4);
+                    var inner = Service(d, session, body[4..(4 + n)], depth + 1);
+                    // A successful Rockwell Unconnected Send returns the target reply directly,
+                    // including its status. A fragmented tag read can itself have service 0xD2.
+                    return d.Index is 5 or 7 or 8 ? inner : Success(service, inner);
                 }
+                if (d.Index is 5 or 7 && depth == 0 && service is 0x54 or 0x5B or 0x4E)
+                    return ForwardExplicit(session, service, body);
                 if (d.Index == 8 && depth == 0 && service is 0x54 or 0x5B or 0x4E)
                     return Forward(d, session, service, body);
             }

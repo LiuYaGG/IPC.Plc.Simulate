@@ -25,6 +25,7 @@ public static class PlcChecks
     public static async Task RunAsync()
     {
         S7Capacity();
+        await LogixWireChecks.RunAsync();
         foreach (int index in new[] { 2, 3, 4, 5, 6, 7, 8, 9, 17, 32, 33 })
         {
             if (index == 2)
@@ -167,6 +168,7 @@ public static class PlcChecks
                 break;
             case 5:
                 Expect("Program:MainProgram.Speed", T.Float, "48.5");
+                Write("Program:MainProgram.Speed", T.Float, "25.69");
                 Write("Speed", T.Float, "12.25");
                 Reject(() => client.Write("Speed", T.Int16, "12", 0));
                 Expect("Speed", T.Float, "12.25");

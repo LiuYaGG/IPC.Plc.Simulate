@@ -22,7 +22,24 @@ internal sealed partial class EtherNetIp
         _ => 0
     };
 
-    private static byte[] Logix(Device d, int service, byte[] path, byte[] body)
+    // STRING is a DINT length, 82 SINTs and two bytes of padding. Clients can
+    // update LEN and DATA separately, in either order, including partial writes.
+    private const int StringCapacity = 82;
+    private sealed record StringImage(string Text, byte[] Bytes);
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PointValue, StringImage> strings = new();
+
+    private byte[] StringBytes(PointValue p)
+    {
+        if (strings.TryGetValue(p, out var image) && image.Text == p.Value)
+            return (byte[])image.Bytes.Clone();
+        var bytes = new byte[88];
+        Encoding.UTF8.GetEncoder().Convert(p.Value.AsSpan(), bytes.AsSpan(4, StringCapacity),
+            true, out _, out int length, out _);
+        Wire.U32(bytes, 0, length);
+        return bytes;
+    }
+
+    private byte[] Logix(Device d, int service, byte[] path, byte[] body)
     {
         string name = "";
         int index = 0;
@@ -43,27 +60,32 @@ internal sealed partial class EtherNetIp
             else return Error(service, 4);
         }
         var p = d.Find(name) ?? d.Find(name + "[0]");
+        int dot = name.LastIndexOf('.');
+        string member = p == null && dot > 0 ? name[(dot + 1)..].ToUpperInvariant() : "";
+        if (member is "LEN" or "DATA")
+        {
+            p = d.Find(name[..dot]) ?? d.Find(name[..dot] + "[0]");
+            if (p == null || CipType(p.Type) != 0x2A0) return Error(service, 5);
+        }
         if (p == null) return Error(service, 5);
-        int code = CipType(p.Type);
+        int code = member switch { "LEN" => 0xC4, "DATA" => 0xC2, _ => CipType(p.Type) };
         bool packed = p.Type.Equals("BoolArray", StringComparison.OrdinalIgnoreCase) &&
             !d.Parameter.Contains("nativeBool", StringComparison.OrdinalIgnoreCase);
         if (packed) code = 0xD3;
         if (code == 0) return Error(service, 9);
         int width = code switch { 0xC1 or 0xC2 or 0xC6 or 0xD1 => 1, 0xC3 or 0xC7 => 2, 0xC5 or 0xC9 or 0xCB => 8, 0x2A0 => 88, _ => 4 };
-        var data = Codec.Encode(p.Type, p.Value);
+        var image = code == 0x2A0 || member != "" ? StringBytes(p) : null;
+        byte[] data = image == null ? Codec.Encode(p.Type, p.Value) : member switch
+        {
+            "LEN" => image[..4],
+            "DATA" => image[4..(4 + StringCapacity)],
+            _ => image
+        };
         int elements = data.Length;
         if (packed)
         {
             data = Image.Pack(data);
             Array.Resize(ref data, (data.Length + 3) & ~3);
-        }
-        if (code == 0x2A0)
-        {
-            var str = Encoding.ASCII.GetBytes(p.Value);
-            data = new byte[88];
-            int length = Math.Min(str.Length, 82);
-            Wire.U32(data, 0, length);
-            Array.Copy(str, 0, data, 4, length);
         }
         int start = checked(index * width);
         if (service == 0x4E)
@@ -79,9 +101,16 @@ internal sealed partial class EtherNetIp
             if (!read)
             {
                 int actual = Wire.U16(body, 0);
-                if (code == 0x2A0 && actual == 0xD0 && Wire.U16(body, 2) == 1 && index == 0)
+                if (service == 0x4D && code == 0x2A0 && actual == 0xD0 && Wire.U16(body, 2) == 1 && index == 0)
                 {
-                    p.Value = Encoding.Latin1.GetString(body, 6, Wire.U16(body, 4));
+                    int length = Wire.U16(body, 4);
+                    if (length > StringCapacity) return Error(service, 9);
+                    if (body.Length < 6 + length) return Error(service, 0x13);
+                    Array.Clear(data);
+                    Wire.U32(data, 0, length);
+                    Array.Copy(body, 6, data, 4, length);
+                    p.Value = Encoding.Latin1.GetString(data, 4, length);
+                    strings.AddOrUpdate(p, new StringImage(p.Value, data));
                     return Success(service);
                 }
                 if (actual != code || code == 0x2A0 && Wire.U16(body, 2) != 0xFCE) return Error(service, 9);
@@ -89,6 +118,9 @@ internal sealed partial class EtherNetIp
             }
             int size = width * Wire.U16(body, h);
             h += 2;
+            // Hsl follows a zero LEN with an empty DATA[0] write.
+            if (size == 0 && service == 0x4D && member == "DATA" && index == 0 && body.Length == h && Wire.U32(image!, 0) == 0)
+                return Success(service);
             if (size == 0 || start > data.Length - size) return Error(service, 5);
             if (service is 0x52 or 0x53)
             {
@@ -106,13 +138,21 @@ internal sealed partial class EtherNetIp
                 if (n < size) reply[2] = 6;
                 return reply;
             }
+            if (service == 0x53 && body.Length <= h) return Error(service, 0x13);
             if (service == 0x53) size = Math.Min(body.Length - h, size);
             if (body.Length - h < size) return Error(service, 0x13);
             Array.Copy(body, h, data, start, size);
         }
         if (packed) data = Image.Unpack(data, elements);
-        if (code == 0x2A0 && Wire.U32(data, 0) > 82) return Error(service, 9);
-        p.Value = code == 0x2A0 ? Encoding.ASCII.GetString(data, 4, (int)Wire.U32(data, 0)) : Codec.Decode(p.Type, data);
+        if (image != null)
+        {
+            if (member != "") data.CopyTo(image, member == "LEN" ? 0 : 4);
+            uint length = Wire.U32(image, 0);
+            if (length > StringCapacity) return Error(service, 9);
+            p.Value = Encoding.UTF8.GetString(image, 4, (int)length).TrimEnd('\0');
+            strings.AddOrUpdate(p, new StringImage(p.Value, image));
+        }
+        else p.Value = Codec.Decode(p.Type, data);
         return Success(service);
     }
 
