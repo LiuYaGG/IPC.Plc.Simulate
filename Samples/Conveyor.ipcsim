@@ -1,0 +1,102 @@
+{
+  "Version": 1,
+  "Target": "Siemens.S7",
+  "Name": "Conveyor",
+  "Cpu": "S7-1200",
+  "CycleMs": 10,
+  "Tags": [
+    {
+      "Name": "Start",
+      "Address": "I0.0",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "Stop",
+      "Address": "I0.1",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "Fault",
+      "Address": "I0.2",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "Permitted",
+      "Address": "M0.0",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "Motor",
+      "Address": "Q0.0",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "Conveyor.Cycles",
+      "Address": "DB10.DBD0",
+      "Type": "Int32",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    }
+  ],
+  "Blocks": [
+    {
+      "Kind": "OB",
+      "Name": "Main",
+      "Number": 1,
+      "Source": "Main.xml",
+      "Line": 11,
+      "Body": "#__ipcNet1_1 := ((NOT (\u0022Stop\u0022)) AND (NOT (\u0022Fault\u0022)));\r\n\u0022Permitted\u0022 := #__ipcNet1_1;\r\n#__ipcNet2_1 := (TRUE AND \u0022Start\u0022);\r\n#__ipcNet2_2 := (TRUE AND \u0022Motor\u0022);\r\n#__ipcNet2_3 := (#__ipcNet2_1 OR #__ipcNet2_2);\r\n#__ipcNet2_4 := (#__ipcNet2_3 AND \u0022Permitted\u0022);\r\n\u0022Motor\u0022 := #__ipcNet2_4;\r\nIF \u0022Motor\u0022 THEN\r\n\u0022Conveyor\u0022.Cycles:=\u0022Conveyor\u0022.Cycles\u002B1;\r\nEND_IF;",
+      "ReturnType": "",
+      "Locals": [
+        {
+          "Name": "__ipcNet1_1",
+          "Type": "Bool",
+          "Scope": "Temp",
+          "Initial": ""
+        },
+        {
+          "Name": "__ipcNet2_1",
+          "Type": "Bool",
+          "Scope": "Temp",
+          "Initial": ""
+        },
+        {
+          "Name": "__ipcNet2_2",
+          "Type": "Bool",
+          "Scope": "Temp",
+          "Initial": ""
+        },
+        {
+          "Name": "__ipcNet2_3",
+          "Type": "Bool",
+          "Scope": "Temp",
+          "Initial": ""
+        },
+        {
+          "Name": "__ipcNet2_4",
+          "Type": "Bool",
+          "Scope": "Temp",
+          "Initial": ""
+        }
+      ]
+    }
+  ],
+  "Instances": [],
+  "Notes": []
+}

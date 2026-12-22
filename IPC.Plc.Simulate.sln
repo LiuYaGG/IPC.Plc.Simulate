@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Engine", "Engine\Engine.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Checks", "Checks\Checks.csproj", "{C52CB3FB-2848-4E26-B44E-1CC75347D611}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Runtime", "Runtime", "{B9B45A75-0C0F-0D50-E9F8-ABF69D9594D8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IPC.Plc.Runtime", "Runtime\IPC.Plc.Runtime.csproj", "{0102388F-5B89-42C8-94E6-B8DD05330903}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,11 +61,24 @@ Global
 		{C52CB3FB-2848-4E26-B44E-1CC75347D611}.Release|x64.Build.0 = Release|Any CPU
 		{C52CB3FB-2848-4E26-B44E-1CC75347D611}.Release|x86.ActiveCfg = Release|Any CPU
 		{C52CB3FB-2848-4E26-B44E-1CC75347D611}.Release|x86.Build.0 = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|x64.Build.0 = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Debug|x86.Build.0 = Debug|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|x64.ActiveCfg = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|x64.Build.0 = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|x86.ActiveCfg = Release|Any CPU
+		{0102388F-5B89-42C8-94E6-B8DD05330903}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{167F5DC9-4178-4234-BB86-8C30CE0F1EBC} = {2196FF34-E6CA-1178-A4A8-C35FB22CF3D4}
+		{0102388F-5B89-42C8-94E6-B8DD05330903} = {B9B45A75-0C0F-0D50-E9F8-ABF69D9594D8}
 	EndGlobalSection
 EndGlobal

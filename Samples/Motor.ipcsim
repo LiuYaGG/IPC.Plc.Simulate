@@ -1,0 +1,218 @@
+{
+  "Version": 1,
+  "Target": "Siemens.S7",
+  "Name": "Motor",
+  "Cpu": "S7-1500",
+  "CycleMs": 10,
+  "Tags": [
+    {
+      "Name": "DB10.Motor.Enable",
+      "Address": "DB10.DBX0.0",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Stop",
+      "Address": "DB10.DBX0.1",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Running",
+      "Address": "DB10.DBX0.2",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Overheat",
+      "Address": "DB10.DBX0.3",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Speed",
+      "Address": "DB10.DBD2",
+      "Type": "Float",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Target",
+      "Address": "DB10.DBD6",
+      "Type": "Float",
+      "Initial": "30.0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Temperature",
+      "Address": "DB10.DBD10",
+      "Type": "Float",
+      "Initial": "20.0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Motor.Starts",
+      "Address": "DB10.DBD14",
+      "Type": "Int32",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Samples[0]",
+      "Address": "DB10.DBD18",
+      "Type": "Float",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Samples[1]",
+      "Address": "DB10.DBD22",
+      "Type": "Float",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Samples[2]",
+      "Address": "DB10.DBD26",
+      "Type": "Float",
+      "Initial": "0",
+      "Capacity": 0,
+      "Simulated": false
+    },
+    {
+      "Name": "DB10.Initialised",
+      "Address": "DB10.DBX30.0",
+      "Type": "Bool",
+      "Initial": "False",
+      "Capacity": 0,
+      "Simulated": false
+    }
+  ],
+  "Blocks": [
+    {
+      "Kind": "FC",
+      "Name": "Ramp",
+      "Number": 0,
+      "Source": "Main.scl",
+      "Line": 8,
+      "Body": "IF #Current \u003C #Target THEN\n        #Ramp := MIN(IN1 := #Current \u002B 0.5, IN2 := #Target);\n    ELSE\n        #Ramp := MAX(IN1 := #Current - 0.5, IN2 := #Target);\n    END_IF;",
+      "ReturnType": "Real",
+      "Locals": [
+        {
+          "Name": "Current",
+          "Type": "Real",
+          "Scope": "Input",
+          "Initial": ""
+        },
+        {
+          "Name": "Target",
+          "Type": "Real",
+          "Scope": "Input",
+          "Initial": ""
+        }
+      ]
+    },
+    {
+      "Kind": "FB",
+      "Name": "DriveControl",
+      "Number": 0,
+      "Source": "Main.scl",
+      "Line": 31,
+      "Body": "#DelayOn(IN := #Enable AND NOT #Stop AND NOT #Hot, PT := T#200ms);\n    #Running := #DelayOn.Q;\n    #Rising(CLK := #Running);\n    IF #Rising.Q THEN\n        #Total := #Total \u002B 1;\n    END_IF;\n    #Starts := #Total;",
+      "ReturnType": "",
+      "Locals": [
+        {
+          "Name": "Enable",
+          "Type": "Bool",
+          "Scope": "Input",
+          "Initial": ""
+        },
+        {
+          "Name": "Stop",
+          "Type": "Bool",
+          "Scope": "Input",
+          "Initial": ""
+        },
+        {
+          "Name": "Hot",
+          "Type": "Bool",
+          "Scope": "Input",
+          "Initial": ""
+        },
+        {
+          "Name": "Running",
+          "Type": "Bool",
+          "Scope": "Output",
+          "Initial": ""
+        },
+        {
+          "Name": "Starts",
+          "Type": "DInt",
+          "Scope": "Output",
+          "Initial": ""
+        },
+        {
+          "Name": "DelayOn",
+          "Type": "TON_TIME",
+          "Scope": "Static",
+          "Initial": ""
+        },
+        {
+          "Name": "Rising",
+          "Type": "R_TRIG",
+          "Scope": "Static",
+          "Initial": ""
+        },
+        {
+          "Name": "Total",
+          "Type": "DInt",
+          "Scope": "Static",
+          "Initial": "0"
+        }
+      ]
+    },
+    {
+      "Kind": "OB",
+      "Name": "Startup",
+      "Number": 100,
+      "Source": "Main.scl",
+      "Line": 42,
+      "Body": "\u0022DB10\u0022.Initialised := TRUE;",
+      "ReturnType": "",
+      "Locals": []
+    },
+    {
+      "Kind": "OB",
+      "Name": "Main",
+      "Number": 1,
+      "Source": "Main.scl",
+      "Line": 47,
+      "Body": "\u0022DB10\u0022.Motor.Overheat := \u0022DB10\u0022.Motor.Temperature \u003E= 80.0;\n    \u0022DriveInstance\u0022(Enable := \u0022DB10\u0022.Motor.Enable, Stop := \u0022DB10\u0022.Motor.Stop,\n                    Hot := \u0022DB10\u0022.Motor.Overheat, Running =\u003E \u0022DB10\u0022.Motor.Running, Starts =\u003E \u0022DB10\u0022.Motor.Starts);\n    IF \u0022DB10\u0022.Motor.Running THEN\n        \u0022DB10\u0022.Motor.Speed := \u0022Ramp\u0022(Current := \u0022DB10\u0022.Motor.Speed, Target := \u0022DB10\u0022.Motor.Target);\n    ELSE\n        \u0022DB10\u0022.Motor.Speed := 0.0;\n    END_IF;\n    \u0022DB10\u0022.Samples[2] := \u0022DB10\u0022.Samples[1];\n    \u0022DB10\u0022.Samples[1] := \u0022DB10\u0022.Samples[0];\n    \u0022DB10\u0022.Samples[0] := \u0022DB10\u0022.Motor.Speed;",
+      "ReturnType": "",
+      "Locals": []
+    }
+  ],
+  "Instances": [
+    {
+      "Initials": {},
+      "Name": "DriveInstance",
+      "Block": "DriveControl",
+      "Number": 0
+    }
+  ],
+  "Notes": []
+}

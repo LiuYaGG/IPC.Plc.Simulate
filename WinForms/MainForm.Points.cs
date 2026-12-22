@@ -18,7 +18,8 @@ public partial class MainForm
             var points = current.Device.Points;
             visibleTotal = points.Count;
             rows.Clear();
-            rows.AddRange(points.Where(p => p.Address.Contains(term, StringComparison.OrdinalIgnoreCase) || p.Type.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            rows.AddRange(points.Where(p => p.Address.Contains(term, StringComparison.OrdinalIgnoreCase) || p.Type.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || current.Cpu?.Symbol(p.Address).Contains(term,StringComparison.OrdinalIgnoreCase) == true));
         }
         grid.RowCount = rows.Count;
         rowCount.Text = $"{rows.Count:N0} / {visibleTotal:N0} 个点";
@@ -35,7 +36,7 @@ public partial class MainForm
             1 => p.Address,
             2 => p.Type,
             3 => p.Value,
-            4 => p.Mode,
+            4 => current?.Cpu?.Symbol(p.Address) ?? p.Mode,
             5 => p.Mode == "手动" || p.Type == "Bool" ? "—" : $"{p.Minimum} ～ {p.Maximum}",
             6 => p.Mode is "递增" or "正弦" ? p.Step.ToString() : "—",
             7 => p.Changes,
@@ -61,7 +62,8 @@ public partial class MainForm
     {
         if (current == null) return;
         var lab = current;
-        using var dlg = new PointDialog(point, lab.Device.Points.FirstOrDefault()?.Address ?? "D0", lab.Running);
+        if (transitions.Contains(lab.Device.Index)) return;
+        using var dlg = new PointDialog(point, lab.Device.Points.FirstOrDefault()?.Address ?? "D0", lab.Running, lab.Cpu != null);
         while (dlg.ShowDialog(this) == DialogResult.OK)
         {
             try

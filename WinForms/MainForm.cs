@@ -99,7 +99,7 @@ public partial class MainForm : Form
         d.Host = host.Text.Trim();
         d.Port = (int)port.Value;
         d.Station = (int)station.Value;
-        d.Interval = (int)interval.Value;
+        if (lab.Cpu == null) d.Interval = (int)interval.Value;
         d.Transport = lab.Profile.Modes[transport.SelectedIndex];
     }
 
@@ -119,13 +119,20 @@ public partial class MainForm : Form
             if (!devices.TryGetValue(profile.Index, out var lab))
                 devices[profile.Index] = lab = Lab.Create(profile.Index);
             current = lab;
+            grid.Columns[4].HeaderText = lab.Cpu == null ? "变化方式" : "程序变量";
+            grid.Columns[4].DisplayIndex = lab.Cpu == null ? 4 : 2;
+            grid.Columns[4].FillWeight = lab.Cpu == null ? 105 : 300;
+            grid.Columns[5].Visible = grid.Columns[6].Visible = lab.Cpu == null;
+            filter.PlaceholderText = lab.Cpu == null ? "筛选地址或类型" : "地址、变量或类型";
             var d = lab.Device;
             lastState = lastLog = null;
             Hints[i].Text = (profile.Writable ? "读写" : "只读") + "  ·  " + profile.Hint;
             host.Text = d.Host;
             hostLabel.Text = d.Index switch { 22 => "接收端 IP", 34 => "发送网卡 IPv4", 63 => "本机", 54 => "本地或对端 IP", _ => d.Transport == "COM" ? "模拟器串口" : "监听地址" };
             portLabel.Text = d.Transport == "COM" ? "波特率" : "端口";
-            port.Value = d.Port; station.Value = d.Station; interval.Value = d.Interval;
+            port.Value = d.Port; station.Value = d.Station;
+            intervalLabel.Text = lab.Cpu == null ? "变化周期 ms" : "扫描周期 ms";
+            interval.Value = lab.Cpu?.CycleMs ?? d.Interval;
             transport.Items.Clear();
             foreach (var m in profile.Modes) transport.Items.Add(m == "Custom" ? profile.TransportName : m);
             transport.SelectedIndex = Array.IndexOf(profile.Modes, d.Transport);
@@ -134,6 +141,7 @@ public partial class MainForm : Form
             lab.Refresh();
             FillRows();
             footer.Text = "双击编辑点值和变化方式。配置、点表和运行状态在切换协议时保留，退出前可导出点表。";
+            if (lab.Cpu != null) footer.Text = "双击修改输入值。导出只保存点表，程序请保留原 .ipcsim 文件。STOP 保留通信，复位恢复初值。";
             UpdateView();
         }
         catch (Exception ex) { ShowError(ex); }
@@ -157,7 +165,7 @@ public partial class MainForm : Form
             lock (d.Sync)
             {
                 if (visibleTotal != d.Points.Count) FillRows();
-                if (!current.Running) return;
+                if (!current.Running && current.Cpu == null) return;
                 current.Refresh();
             }
             grid.Invalidate();
@@ -186,7 +194,8 @@ public partial class MainForm : Form
             }
         }
         string status = busy ? "切换中" : running ? "运行中" : lab.Error != null ? "启动或运行失败" : "已停止";
-        string key = status + lab.Hold;
+        string key = status + lab.Hold + (lab.Cpu != null);
+        if (d.Index == 4) UpdateCpu(lab, idle, busy);
         if (key != lastState)
         {
             lastState = key;
@@ -203,8 +212,10 @@ public partial class MainForm : Form
             interval.Enabled = idle;
             station.Enabled = idle && d.Index is 0 or 1 or 3 or 11 or 12 or 15 or 18 or 19 or 20 or 26 or 27 or 31 or 35 or 36 or 58 or 59 or 61 or 62;
             load.Enabled = defaults.Enabled = add.Enabled = remove.Enabled = idle;
+            if (lab.Cpu != null) load.Enabled = defaults.Enabled = add.Enabled = remove.Enabled = interval.Enabled = false;
             save.Enabled = edit.Enabled = advanced.Enabled = !busy;
-            pause.Enabled = running && !busy;
+            pause.Enabled = running && !busy && lab.Cpu == null;
+            if (lab.Cpu != null) advanced.Enabled = false;
             pause.Text = lab.Hold ? "继续变化" : "暂停变化";
             trace.Enabled = delay.Enabled = raw;
             drop.Enabled = running && raw;

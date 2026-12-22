@@ -1,7 +1,7 @@
 using System.IO.Ports;
 namespace Sim;
 
-public sealed class Lab : IAsyncDisposable
+public sealed partial class Lab : IAsyncDisposable
 {
     public Profile Profile { get; }
     public Device Device { get; }
@@ -39,6 +39,9 @@ public sealed class Lab : IAsyncDisposable
 
     // Prepare a complete new image first. A malformed import must not erase the previous device.
     public void Replace(IEnumerable<PointValue> points)
+        => ReplaceCore(points, null);
+
+    private void ReplaceCore(IEnumerable<PointValue> points, S7Cpu? cpu)
     {
         if (Running) throw new InvalidOperationException("请先停止此设备再替换点表");
         lock (Device.Sync)
@@ -47,6 +50,7 @@ public sealed class Lab : IAsyncDisposable
             if (table.Count > 50000) throw new FormatException("点表不能超过 50000 个点");
             HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
             var next = Catalog.NewProtocol(Device.Index);
+            if (cpu != null) ((Siemens)next).Attach(cpu);
             var old = Device.Points;
             Device.Points = table;
             try
@@ -58,6 +62,7 @@ public sealed class Lab : IAsyncDisposable
                     next.Apply(Device, p);
                 }
                 protocol = next;
+                Cpu = cpu;
             }
             catch { Device.Points = old; throw; }
         }
@@ -81,6 +86,7 @@ public sealed class Lab : IAsyncDisposable
     }
     public void Edit(PointValue point, PointValue changed)
     {
+        if (Cpu != null && changed.Mode != "手动") throw new InvalidOperationException("程序模式下由 PLC 控制点位，请选择手动赋值");
         Validate(changed);
         lock (Device.Sync)
         {
@@ -155,6 +161,7 @@ public sealed class Lab : IAsyncDisposable
         finally
         {
             all.Cancel();
+            Cpu?.Stop();
             DisconnectClients();
             await Task.WhenAll(clients.Values);
             try { await updates; } catch (OperationCanceledException) { }
@@ -269,6 +276,11 @@ public sealed class Lab : IAsyncDisposable
     }
     async Task Generate(CancellationToken ct)
     {
+        if (Cpu is { } cpu)
+        {
+            await cpu.LoopAsync(ct);
+            return;
+        }
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(Device.Interval));
         long tick = 0;
         while (await timer.WaitForNextTickAsync(ct))

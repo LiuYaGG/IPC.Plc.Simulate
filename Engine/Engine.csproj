@@ -4,6 +4,7 @@
     <RootNamespace>Sim</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Runtime/IPC.Plc.Runtime.csproj" />
     <PackageReference Include="Secs4Net" Version="3.1.0" />
     <PackageReference Include="AMQPNetLite" Version="2.5.1" />
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />

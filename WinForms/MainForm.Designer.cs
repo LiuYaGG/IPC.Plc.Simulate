@@ -27,6 +27,12 @@ partial class MainForm
         captionSiemens = new Label();
         driverSiemens = new ComboBox();
         hintSiemens = new Label();
+        program = new Button();
+        runCpu = new Button();
+        stopCpu = new Button();
+        stepCpu = new Button();
+        resetCpu = new Button();
+        unloadCpu = new Button();
         tabMitsubishi = new TabPage();
         captionMitsubishi = new Label();
         driverMitsubishi = new ComboBox();
@@ -187,7 +193,7 @@ partial class MainForm
         tabSiemens.BackColor = Color.White;
         // captionSiemens
         captionSiemens.Name = "captionSiemens";
-        captionSiemens.Location = new Point(16, 19);
+        captionSiemens.Location = new Point(16, 5);
         captionSiemens.Size = new Size(85, 28);
         captionSiemens.TabIndex = 6;
         captionSiemens.Text = "设备协议";
@@ -196,16 +202,71 @@ partial class MainForm
         captionSiemens.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold);
         // driverSiemens
         driverSiemens.Name = "driverSiemens";
-        driverSiemens.Location = new Point(107, 21);
-        driverSiemens.Size = new Size(310, 26);
+        driverSiemens.Location = new Point(107, 6);
+        driverSiemens.Size = new Size(187, 26);
         driverSiemens.TabIndex = 7;
         driverSiemens.DropDownStyle = ComboBoxStyle.DropDownList;
         driverSiemens.DropDownWidth = 400;
         driverSiemens.SelectedIndexChanged += Siemens_Changed;
         // hintSiemens
         hintSiemens.Name = "hintSiemens";
-        hintSiemens.Location = new Point(435, 3);
-        hintSiemens.Size = new Size(840, 59);
+        hintSiemens.Location = new Point(17, 36);
+        hintSiemens.Size = new Size(1258, 26);
+        hintSiemens.AutoEllipsis = true;
+        // program
+        program.Name = "program";
+        program.Text = "导入程序";
+        program.Location = new Point(310, 4);
+        program.Size = new Size(98, 30);
+        program.FlatStyle = FlatStyle.Flat;
+        program.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        program.ForeColor = Color.FromArgb(34, 90, 172);
+        program.Click += Program_Click;
+        // runCpu
+        runCpu.Name = "runCpu";
+        runCpu.Text = "RUN";
+        runCpu.Location = new Point(415, 4);
+        runCpu.Size = new Size(73, 30);
+        runCpu.FlatStyle = FlatStyle.Flat;
+        runCpu.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        runCpu.ForeColor = Color.FromArgb(18, 127, 85);
+        runCpu.Click += RunCpu_Click;
+        // stopCpu
+        stopCpu.Name = "stopCpu";
+        stopCpu.Text = "STOP";
+        stopCpu.Location = new Point(495, 4);
+        stopCpu.Size = new Size(73, 30);
+        stopCpu.FlatStyle = FlatStyle.Flat;
+        stopCpu.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        stopCpu.ForeColor = Color.FromArgb(183, 51, 52);
+        stopCpu.Click += StopCpu_Click;
+        // stepCpu
+        stepCpu.Name = "stepCpu";
+        stepCpu.Text = "单次扫描";
+        stepCpu.Location = new Point(575, 4);
+        stepCpu.Size = new Size(97, 30);
+        stepCpu.FlatStyle = FlatStyle.Flat;
+        stepCpu.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        stepCpu.ForeColor = Color.FromArgb(34, 90, 172);
+        stepCpu.Click += StepCpu_Click;
+        // resetCpu
+        resetCpu.Name = "resetCpu";
+        resetCpu.Text = "复位";
+        resetCpu.Location = new Point(679, 4);
+        resetCpu.Size = new Size(71, 30);
+        resetCpu.FlatStyle = FlatStyle.Flat;
+        resetCpu.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        resetCpu.ForeColor = Color.FromArgb(34, 90, 172);
+        resetCpu.Click += ResetCpu_Click;
+        // unloadCpu
+        unloadCpu.Name = "unloadCpu";
+        unloadCpu.Text = "卸载程序";
+        unloadCpu.Location = new Point(757, 4);
+        unloadCpu.Size = new Size(100, 30);
+        unloadCpu.FlatStyle = FlatStyle.Flat;
+        unloadCpu.FlatAppearance.BorderColor = Color.FromArgb(205, 216, 231);
+        unloadCpu.ForeColor = Color.FromArgb(34, 90, 172);
+        unloadCpu.Click += UnloadCpu_Click;
         hintSiemens.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         hintSiemens.TabIndex = 8;
         hintSiemens.TextAlign = ContentAlignment.MiddleLeft;
@@ -1009,6 +1070,12 @@ partial class MainForm
         tabSiemens.Controls.Add(captionSiemens);
         tabSiemens.Controls.Add(driverSiemens);
         tabSiemens.Controls.Add(hintSiemens);
+        tabSiemens.Controls.Add(program);
+        tabSiemens.Controls.Add(runCpu);
+        tabSiemens.Controls.Add(stopCpu);
+        tabSiemens.Controls.Add(stepCpu);
+        tabSiemens.Controls.Add(resetCpu);
+        tabSiemens.Controls.Add(unloadCpu);
         tabs.Controls.Add(tabSiemens);
         tabs.Controls.Add(tabMitsubishi);
         tabs.Controls.Add(tabModbus);
@@ -1086,6 +1153,12 @@ partial class MainForm
     private Label captionSiemens;
     private ComboBox driverSiemens;
     private Label hintSiemens;
+    private Button program;
+    private Button runCpu;
+    private Button stopCpu;
+    private Button stepCpu;
+    private Button resetCpu;
+    private Button unloadCpu;
     private TabPage tabMitsubishi;
     private Label captionMitsubishi;
     private ComboBox driverMitsubishi;

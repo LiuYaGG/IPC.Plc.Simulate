@@ -11,8 +11,9 @@ public partial class PointDialog : Form
     readonly bool editing;
     public List<PointValue> Result { get; private set; } = [];
     public PointDialog() : this(null, "", false) { }
-    internal PointDialog(PointValue? source, string example, bool running)
+    internal PointDialog(PointValue? source, string example, bool running, bool program = false)
     {
+        running |= program;
         InitializeComponent();
         editing = source != null;
         bool batchEdit = editing && !running;
@@ -32,6 +33,11 @@ public partial class PointDialog : Form
         if (!dataType.Items.Contains(p.Type)) dataType.Items.Add(p.Type);
         dataType.SelectedItem = p.Type;
         mode.SelectedItem = p.Mode;
+        if (program)
+        {
+            mode.Enabled = false;
+            batchTip.Text = "当前由程序控制，修改点值后可能在下一次扫描被程序覆盖。";
+        }
     }
     void Type_Changed(object? sender, EventArgs e)
     {

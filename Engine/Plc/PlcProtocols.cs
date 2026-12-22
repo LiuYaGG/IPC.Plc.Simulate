@@ -18,6 +18,7 @@ internal sealed class Image
 {
     private const int PageSize = 256;
     private readonly Dictionary<(int, int), byte[]> pages = new();
+    public void Clear() => pages.Clear();
     public byte this[int area, int offset]
     {
         get => pages.TryGetValue((area, offset / PageSize), out var page) ? page[offset % PageSize] : (byte)0;

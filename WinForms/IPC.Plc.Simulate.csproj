@@ -8,6 +8,7 @@
     <ApplicationDefaultFont>Microsoft YaHei UI, 9pt</ApplicationDefaultFont>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../Samples/*.ipcsim" Link="Samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Engine/Engine.csproj" />
   </ItemGroup>
 </Project>

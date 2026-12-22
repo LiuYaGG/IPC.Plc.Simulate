@@ -4,6 +4,12 @@ namespace Sim;
 
 internal sealed class Siemens : MemoryProtocol
 {
+    private S7Cpu? cpu;
+    internal void Attach(S7Cpu program)
+    {
+        cpu = program;
+        program.Bind(Memory);
+    }
     private static readonly Regex Pattern = new(@"^(?:DB(\d+)\.DB|([MIQAVE]))[XBWDL]?(\d+)(?:\.(\d+))?$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
@@ -60,6 +66,7 @@ internal sealed class Siemens : MemoryProtocol
 
     private int Capacity(Device d, PointValue p, int area, int offset)
     {
+        if (cpu != null) return cpu.StringCapacity(p.Address);
         int capacity = 32, local = 0;
         foreach (string option in d.Parameter.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -87,6 +94,7 @@ internal sealed class Siemens : MemoryProtocol
         if (text && write && p.Value.Length > capacity)
             throw new FormatException($"S7 字符串 {p.Address} 超出容量 {capacity}");
         Memory.Sync(p, write, area, offset * 8 + bit, true, s7: true, strLength: capacity);
+        if (write) cpu?.Written(area, offset * 8 + bit, p.Type == "Bool" ? 1 : text ? (capacity + 2) * 8 : Codec.Encode(p.Type,p.Value).Length * 8);
     }
 
     public override async Task ServeAsync(Device d, Stream stream, CancellationToken ct)
@@ -152,6 +160,7 @@ internal sealed class Siemens : MemoryProtocol
             if (q[a] != 0x12 || q[a + 2] != 0x10 || size == 0) status = 6;
             else if (area == -4 || area >= 0 && !blockOffsets.ContainsKey(area)) status = 10;
             else if (!bits && (index & 7) != 0 || index / 8 + size > 0x200000 || size > pdu - 18) status = 5;
+            else if (cpu != null && !cpu.InRange(area, index + (bits ? amount : size * 8))) status = 5;
             byte[]? input = null;
             if (write)
             {
@@ -179,6 +188,7 @@ internal sealed class Siemens : MemoryProtocol
             {
                 if (bits) Memory.Bits(area, index, amount, Image.Unpack(input!, amount));
                 else Memory.Bytes(area, index / 8, size, input);
+                cpu?.Written(area, index, bits ? amount : size * 8);
                 continue;
             }
             int encoded = bits ? amount : size * 8;
