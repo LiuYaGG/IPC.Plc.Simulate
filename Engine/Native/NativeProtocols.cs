@@ -122,7 +122,7 @@ internal abstract class NativeMemory : NativeServer
     public override void Apply(Device d, PointValue p)
     {
         var where = Locate(p.Address.Trim().ToUpperInvariant(), p.Type.StartsWith("Bool", StringComparison.OrdinalIgnoreCase));
-        var data = Codec.Encode(p.Type, p.Value);
+        var data = Codec.MemoryBytes(p);
         ValidateSize(where, data.Length);
         if (mapped.TryGetValue(p, out var old) && old.Where == where && old.Length > data.Length)
             Write(where.Step(data.Length), new byte[old.Length - data.Length]);

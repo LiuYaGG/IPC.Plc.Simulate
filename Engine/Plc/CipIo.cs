@@ -39,8 +39,8 @@ internal sealed partial class EtherNetIp
         var input = ObjectPoint(d, 4, points[1], 3);
         var output = ObjectPoint(d, 4, points[0], 3);
         if (input == null || output == null) return Error(service, 5);
-        int ih = inputSize - Codec.Encode(input.Type, input.Value).Length;
-        int oh = outputSize - Codec.Encode(output.Type, output.Value).Length;
+        int ih = inputSize - Codec.MemoryBytes(input).Length;
+        int oh = outputSize - Codec.MemoryBytes(output).Length;
         if (ih is not (2 or 6) || oh is not (2 or 6)) return Error(service, 1);
         uint ot = Wire.U32(body, 2), to = Wire.U32(body, 6);
         if (ot == 0) ot = (uint)Interlocked.Increment(ref sequence);
@@ -90,7 +90,7 @@ internal sealed partial class EtherNetIp
                     do
                     {
                         byte[] bytes;
-                        lock (d.Sync) bytes = Codec.Encode(input.Type, input.Value);
+                        lock (d.Sync) bytes = Codec.MemoryBytes(input);
                         if (Environment.TickCount64 > Interlocked.Read(ref expiry))
                         {
                             d.Log("周期输出超时，I/O 连接已停止");

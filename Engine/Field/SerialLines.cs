@@ -32,7 +32,7 @@ sealed class MitsubishiSerial : Protocol
         string area = new(p.Address.ToUpperInvariant().TakeWhile(char.IsLetter).ToArray());
         if (area is not ("M" or "D" or "R" or "S" or "X" or "Y" or "B" or "W" or "L" or "F" or "V" or "ZR" or "T" or "C")) throw new FormatException("不支持的区");
         int addr = Convert.ToInt32(p.Address[area.Length..], d.Index == 61 && Hex(area) ? 16 : 10);
-        var bytes = Codec.Encode(p.Type, p.Value);
+        var bytes = !put && p.Type == "String" && p.Length > 0 ? new byte[p.Length] : Codec.MemoryBytes(p);
         var target = Area(area).AsSpan(addr * (area is "M" or "S" or "X" or "Y" or "B" or "L" or "F" or "V" ? 1 : 2), bytes.Length);
         if (put) bytes.CopyTo(target); else p.Value = Codec.Decode(p.Type, target);
     }

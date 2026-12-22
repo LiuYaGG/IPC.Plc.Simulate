@@ -25,14 +25,15 @@ internal sealed class FanucRobot : Protocol
     {
         int start = Index(p);
         var bytes = p.Type == "String" ? Encoding.ASCII.GetBytes(p.Value) : Codec.Encode(p.Type, p.Value);
+        if (p.Type == "String" && p.Length > 0) Array.Resize(ref bytes, p.Length);
         bytes.CopyTo(words, start);
-        if (p.Type == "String" && start + bytes.Length < words.Length) words[start + bytes.Length] = 0;
+        if (p.Type == "String" && p.Length == 0 && start + bytes.Length < words.Length) words[start + bytes.Length] = 0;
     }
 
     public override void Refresh(Device d, PointValue p)
     {
         int start = Index(p);
-        int length = p.Type == "String" ? p.Value.Length : Codec.Encode(p.Type, p.Value).Length;
+        int length = p.Type == "String" ? (p.Length > 0 ? p.Length : p.Value.Length) : Codec.Encode(p.Type, p.Value).Length;
         p.Value = p.Type == "String" ? Encoding.ASCII.GetString(words, start, length).TrimEnd('\0')
             : Codec.Decode(p.Type, words.AsSpan(start, length));
     }

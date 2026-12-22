@@ -62,7 +62,7 @@ public partial class MainForm : Form
         grid.DefaultCellStyle.Padding = new Padding(7, 0, 4, 0);
         grid.ColumnHeadersDefaultCellStyle.Padding = grid.DefaultCellStyle.Padding;
         string[] labels = ["序号", "点位地址", "数据类型", "当前值", "变化方式", "范围", "步长", "值变化次数", "最近变化"];
-        int[] widths = [65, 212, 117, 188, 105, 125, 77, 130, 136];
+        int[] widths = [65, 212, 168, 188, 105, 125, 77, 130, 136];
         for (int i = 0; i < labels.Length; i++)
         {
             grid.Columns.Add(new DataGridViewTextBoxColumn

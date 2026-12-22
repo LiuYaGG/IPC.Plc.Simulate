@@ -67,6 +67,20 @@ internal sealed class Siemens : MemoryProtocol
     private int Capacity(Device d, PointValue p, int area, int offset)
     {
         if (cpu != null) return cpu.StringCapacity(p.Address);
+        int capacity = p.Length > 0 ? p.Length : LegacyCapacity(d, p);
+        if (capacity is < 1 or > 254) throw new FormatException("S7 字符串容量范围 1..254");
+        // 两字节头和有效载荷均须落在本点位可用的范围内。显式容量不能静默缩小。
+        var offsets = blockOffsets[area];
+        int following = Array.BinarySearch(offsets, offset) + 1;
+        int end = following < offsets.Length ? offsets[following] : 0x200000;
+        int available = end - offset - 2;
+        if (available < 1 || p.Length > available)
+            throw new FormatException($"S7 字符串 {p.Address} 与相邻点重叠或地址越界，最大可用长度为 {Math.Max(0, available)}");
+        return Math.Min(capacity, available);
+    }
+
+    private static int LegacyCapacity(Device d, PointValue p)
+    {
         int capacity = 32, local = 0;
         foreach (string option in d.Parameter.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -75,14 +89,7 @@ internal sealed class Siemens : MemoryProtocol
             if (kv[0].Equals("stringLength", StringComparison.OrdinalIgnoreCase)) capacity = n;
             if (kv[0].Equals(p.Address, StringComparison.OrdinalIgnoreCase)) local = n;
         }
-        capacity = local == 0 ? capacity : local;
-        if (capacity is < 1 or > 254) throw new FormatException("S7 字符串容量范围 1..254");
-        // Keep the 2-byte header and payload inside the span up to the next point.
-        var offsets = blockOffsets[area];
-        int following = Array.BinarySearch(offsets, offset) + 1;
-        if (following < offsets.Length) capacity = Math.Min(capacity, offsets[following] - offset - 2);
-        if (capacity < 1) throw new FormatException($"S7 字符串 {p.Address} 与相邻点重叠");
-        return capacity;
+        return local == 0 ? capacity : local;
     }
 
     protected override void Sync(Device d, PointValue p, bool write)
@@ -171,10 +178,13 @@ internal sealed class Siemens : MemoryProtocol
                 pos += 4;
                 if (pos + length > q.Length) return Answer([], [], 0x8104);
                 input = q[pos..(pos + length)];
-                if (status == 0xFF && !bits && length >= 3 && input[0] + 2 == length)
+                if (status == 0xFF && !bits && strings.TryGetValue((area, index / 8), out var str))
                 {
-                    strings.TryGetValue((area, index / 8), out var str);
-                    if (str != null && (input[1] > input[0] || input[0] > Capacity(d, str, area, index / 8))) status = 7;
+                    // 部分客户端只传实际内容，也有客户端传完整的定长缓冲区。
+                    int capacity = Capacity(d, str, area, index / 8);
+                    if (str.Length > 0 && length > capacity + 2) status = 7;
+                    else if (length >= 2 && (str.Length > 0 || length >= 3 && input[0] + 2 == length) &&
+                        (input[1] > input[0] || input[0] > capacity)) status = 7;
                 }
                 pos += length + (length & 1);
             }

@@ -34,7 +34,8 @@ public partial class MainForm
         {
             0 => e.RowIndex + 1,
             1 => p.Address,
-            2 => p.Type,
+            2 => p.Type.EndsWith("Array") ? $"{p.Type}[{(p.Length > 0 ? p.Length : p.ElementCount())}]" :
+                p.Type == "String" && p.Length > 0 ? $"String[{p.Length}]" : p.Type,
             3 => p.Value,
             4 => current?.Cpu?.Symbol(p.Address) ?? p.Mode,
             5 => p.Mode == "手动" || p.Type == "Bool" ? "—" : $"{p.Minimum} ～ {p.Maximum}",
@@ -63,13 +64,13 @@ public partial class MainForm
         if (current == null) return;
         var lab = current;
         if (transitions.Contains(lab.Device.Index)) return;
-        using var dlg = new PointDialog(point, lab.Device.Points.FirstOrDefault()?.Address ?? "D0", lab.Running, lab.Cpu != null);
+        using var dlg = new PointDialog(point, lab.Device.Points.FirstOrDefault()?.Address ?? "D0", lab.Running, lab.Cpu != null, lab.Device.Index);
         while (dlg.ShowDialog(this) == DialogResult.OK)
         {
             try
             {
                 var p = dlg.Result[0];
-                if (point != null && point.Address == p.Address && point.Type == p.Type)
+                if (point != null && point.Address == p.Address && point.Type == p.Type && point.Length == p.Length)
                 {
                     lab.Edit(point, p);
                     lab.Refresh();

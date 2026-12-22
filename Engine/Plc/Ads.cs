@@ -23,11 +23,17 @@ internal sealed class Ads : Protocol
 
     private void Sync(PointValue p, bool write)
     {
+        if (write && p.Type.Equals("String", StringComparison.OrdinalIgnoreCase))
+        {
+            if (p.Length > 4096) throw new FormatException("ADS 字符串最多 4096 字节");
+            Image.CheckAscii(p);
+        }
         var pair = p.Address.Split(':');
         if (pair.Length != 2 || !pair[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase)) return;
         int group = Convert.ToInt32(pair[0], 16), offset = int.Parse(pair[1]);
         if (offset is < 0 or > 16_777_215) throw new FormatException("ADS 偏移越界");
-        memory.Sync(p, write, group, offset * 8, strLength: 81);
+        // ADS STRING(n) 多占一个结束符字节。
+        memory.Sync(p, write, group, offset * 8, strLength: p.Length > 0 ? p.Length + (write ? 1 : 0) : 81);
     }
     public override void Apply(Device d, PointValue p) => Sync(p, true);
     public override void Refresh(Device d, PointValue p) => Sync(p, false);
@@ -147,7 +153,11 @@ internal sealed class Ads : Protocol
             if (!s.Handles.TryGetValue(offset, out var symbol)) return 0x714;
             var p = symbol.Point;
             var data = Codec.Encode(p.Type, p.Value);
-            if (p.Type.Equals("String", StringComparison.OrdinalIgnoreCase)) Array.Resize(ref data, n);
+            if (p.Type.Equals("String", StringComparison.OrdinalIgnoreCase))
+            {
+                if (p.Length > 0 && n > p.Length + 1) return 0x705;
+                Array.Resize(ref data, n);
+            }
             if (data.Length - symbol.Offset < n) return 0x705;
             value = data[symbol.Offset..(symbol.Offset + n)];
         }
@@ -173,7 +183,11 @@ internal sealed class Ads : Protocol
             if (!s.Handles.TryGetValue(offset, out var symbol)) return 0x714;
             var p = symbol.Point;
             if (p.Type.Equals("String", StringComparison.OrdinalIgnoreCase))
+            {
+                if (p.Length > 0 && (value.Length > p.Length + 1 || value.Length == p.Length + 1 && value[^1] != 0))
+                    return 0x705;
                 p.Value = Encoding.ASCII.GetString(value).Split('\0')[0];
+            }
             else
             {
                 var data = Codec.Encode(p.Type, p.Value);

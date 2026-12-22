@@ -10,6 +10,15 @@ public static class Codec
         _ => throw new FormatException("布尔值应为 true / false 或 1 / 0")
     };
 
+    // 只有固定内存区需要补零，点表显示和文本协议保留原文。
+    internal static byte[] MemoryBytes(PointValue point, bool bigEndian = false)
+    {
+        if (point.Type != "String" || point.Length == 0) return Encode(point.Type, point.Value, bigEndian);
+        var bytes = new byte[point.Length];
+        Encoding.UTF8.GetBytes(point.Value, bytes);
+        return bytes;
+    }
+
     public static byte[] Encode(string type, string value, bool bigEndian = false, int length = 0)
     {
         string t = type.ToLowerInvariant();

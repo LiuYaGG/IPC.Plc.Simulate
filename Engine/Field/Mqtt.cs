@@ -30,11 +30,11 @@ sealed class Mqtt : Protocol
                     {
                         var topic = m.Topic.Replace("/DCMD/", "/DDATA/").Replace("/NCMD/", "/NDATA/");
                         foreach (var metric in SparkplugPayloadDecoder.Decode(data).Metrics)
-                            if (d.Find(topic + "|" + metric.Name) is { } p) p.Value = Convert.ToString(metric.Value, CultureInfo.InvariantCulture) ?? "";
+                            if (d.Find(topic + "|" + metric.Name) is { } p) p.Value = p.FitValue(Convert.ToString(metric.Value, CultureInfo.InvariantCulture) ?? "");
                     }
                     else if (d.Find(m.Topic) is { } point)
                     {
-                        var value = Encoding.UTF8.GetString(data);
+                        var value = point.FitValue(Encoding.UTF8.GetString(data));
                         if (point.Type != "String") _ = Codec.Encode(point.Type, value);
                         point.Value = value;
                     }

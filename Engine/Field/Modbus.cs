@@ -44,7 +44,7 @@ public sealed class Modbus : Protocol
     void Bind(Device d, PointValue p, bool write)
     {
         var (area, start) = Location(p.Address);
-        var bytes = Codec.Encode(p.Type, p.Value, true);
+        var bytes = !write && p.Type == "String" && p.Length > 0 ? new byte[p.Length] : Codec.MemoryBytes(p, true);
         int width = area >= 3 ? 2 : 1;
         if (bytes.Length == 0 || start < 0 || start + (bytes.Length + width - 1) / width > Limit(d)) throw new FormatException("地址超出寄存器范围");
         if (area < 2 && bytes.Any(x => x > 1)) throw new FormatException("线圈和离散输入只接受布尔值");

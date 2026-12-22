@@ -80,13 +80,14 @@ internal sealed partial class EtherNetIp
         if (point == null)
         {
             if (cls == 4 && attr == 4 && ObjectPoint(d, 4, instance, 3) is { } assembly)
-                return write ? Error(service, 0x0E) : Success(service, Word(Codec.Encode(assembly.Type, assembly.Value).Length));
+                return write ? Error(service, 0x0E) : Success(service, Word(Codec.MemoryBytes(assembly).Length));
             return Error(service, 0x14);
         }
         bool text = point.Type.Equals("String", StringComparison.OrdinalIgnoreCase);
         var raw = Codec.Encode(point.Type, point.Value);
         if (!write) return Success(service, text ? [.. Word(raw.Length), .. raw] : raw);
-        if (text && Wire.U16(data, 0) == data.Length - 2) point.Value = Encoding.UTF8.GetString(data, 2, data.Length - 2);
+        if (text && point.Length > 0 && data.Length - 2 > point.Length) return Error(service, 0x15);
+        if (text && data.Length >= 2 && Wire.U16(data, 0) == data.Length - 2) point.Value = point.FitValue(Encoding.UTF8.GetString(data, 2, data.Length - 2));
         else if (!text && raw.Length == data.Length) point.Value = Codec.Decode(point.Type, data);
         else return Error(service, 0x13);
         return Success(service);

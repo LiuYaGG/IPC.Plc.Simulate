@@ -93,6 +93,9 @@ internal sealed partial class EtherNetIp : MemoryProtocol
         if (IdentityNames.Contains(p.Address, StringComparer.OrdinalIgnoreCase)) return;
         switch (d.Index)
         {
+            case 5 when write && p.Type == "String" && !p.Address.StartsWith('@'):
+                if (p.Length > StringCapacity) throw new FormatException($"Logix STRING 最多 {StringCapacity} 字节");
+                break;
             case 7: SyncPccc(p, write); break;
             case 17: SyncDelta(p, write); break;
             case 33: SyncInvt(p, write); break;

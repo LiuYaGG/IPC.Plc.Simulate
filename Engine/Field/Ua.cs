@@ -133,7 +133,10 @@ sealed class Ua : Protocol
                         lock (d.Sync)
                         {
                             static string Text(object? v) => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
-                            p.Value = value is Array a ? string.Join(",", a.Cast<object>().Select(Text)) : Text(value);
+                            if (p.Length > 0 && value is Array array && array.Length != p.Length) return StatusCodes.BadOutOfRange;
+                            var text = value is Array a ? string.Join(",", a.Cast<object>().Select(Text)) : Text(value);
+                            try { p.Value = p.FitValue(text); }
+                            catch (FormatException) { return StatusCodes.BadOutOfRange; }
                             time = DateTime.UtcNow; status = StatusCodes.Good;
                         }
                         return ServiceResult.Good;

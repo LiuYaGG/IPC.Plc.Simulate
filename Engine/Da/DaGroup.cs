@@ -141,7 +141,7 @@ public sealed class DaGroup : IOPCItemMgt, IOPCSyncIO
         int hr = Process(count, handles, out errors, (i, _, item) =>
         {
             object? value = Marshal.GetObjectForNativeVariant(values + i * VariantSize);
-            item.Point.Value = DaValue.Format(item.Point, value);
+            item.Point.Value = item.Point.FitValue(DaValue.Format(item.Point, value));
             return 0;
         });
         if (hr >= 0) d.Log($"OPC DA 组 {Name} 写入 {count} 项" + (hr == 0 ? "" : "，部分失败"));

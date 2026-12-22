@@ -17,7 +17,7 @@ public sealed partial class Lab
         var cpu = new S7Cpu(Device, project);
         var points = project.Tags.Select(t => new PointValue
         {
-            Address = t.Address, Type = t.Type, Value = t.Initial
+            Address = t.Address, Type = t.Type, Value = t.Initial, Length = t.Type == "String" ? t.Capacity : 0
         });
         ReplaceCore(points, cpu);
         Hold = false;

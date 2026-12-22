@@ -25,6 +25,8 @@ internal sealed partial class EtherNetIp
     // STRING is a DINT length, 82 SINTs and two bytes of padding. Clients can
     // update LEN and DATA separately, in either order, including partial writes.
     private const int StringCapacity = 82;
+    // 缩小可写内容上限，但仍按标准 STRING 的固定结构传输。
+    private static int StringLimit(PointValue p) => p.Length > 0 ? p.Length : StringCapacity;
     private sealed record StringImage(string Text, byte[] Bytes);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PointValue, StringImage> strings = new();
 
@@ -104,7 +106,7 @@ internal sealed partial class EtherNetIp
                 if (service == 0x4D && code == 0x2A0 && actual == 0xD0 && Wire.U16(body, 2) == 1 && index == 0)
                 {
                     int length = Wire.U16(body, 4);
-                    if (length > StringCapacity) return Error(service, 9);
+                    if (length > StringLimit(p)) return Error(service, 9);
                     if (body.Length < 6 + length) return Error(service, 0x13);
                     Array.Clear(data);
                     Wire.U32(data, 0, length);
@@ -148,7 +150,14 @@ internal sealed partial class EtherNetIp
         {
             if (member != "") data.CopyTo(image, member == "LEN" ? 0 : 4);
             uint length = Wire.U32(image, 0);
-            if (length > StringCapacity) return Error(service, 9);
+            int limit = StringLimit(p);
+            if (length > limit) return Error(service, 9);
+            if (limit < StringCapacity)
+            {
+                var tail = image.AsSpan(4 + limit, StringCapacity - limit);
+                if (member == "DATA" && tail.ContainsAnyExcept((byte)0)) return Error(service, 9);
+                tail.Clear();
+            }
             p.Value = Encoding.UTF8.GetString(image, 4, (int)length).TrimEnd('\0');
             strings.AddOrUpdate(p, new StringImage(p.Value, image));
         }
@@ -164,6 +173,8 @@ internal sealed partial class EtherNetIp
         0x8D => 84,
         _ => 0
     };
+
+    private readonly Dictionary<(int Area, int Offset), int> stLimits = new();
 
     private void SyncPccc(PointValue p, bool write)
     {
@@ -200,8 +211,14 @@ internal sealed partial class EtherNetIp
         if (code != 0x8D) Memory.Sync(p, write, area, offset * 8 + bit);
         else if (write)
         {
+            if (p.Type == "String" && p.Length > 0)
+            {
+                if (p.Length > StringCapacity) throw new FormatException($"ST 最多 {StringCapacity} 字节");
+                Image.CheckAscii(p);
+                stLimits[(area, offset)] = p.Length;
+            }
             byte[] str = Encoding.ASCII.GetBytes(p.Value);
-            if (str.Length > 82) throw new FormatException("ST 最多 82 字节");
+            if (str.Length > StringCapacity) throw new FormatException("ST 最多 82 字节");
             var data = new byte[84];
             data[0] = (byte)str.Length;
             for (int i = 0; i < str.Length; i++) data[2 + (i ^ 1)] = str[i];
@@ -210,7 +227,7 @@ internal sealed partial class EtherNetIp
         else
         {
             var data = Memory.Bytes(area, offset, 84);
-            byte[] text = new byte[Math.Min(82, (int)Wire.U16(data, 0))];
+            byte[] text = new byte[Math.Min(stLimits.GetValueOrDefault((area, offset), StringCapacity), (int)Wire.U16(data, 0))];
             for (int i = 0; i < text.Length; i++) text[i] = data[2 + (i ^ 1)];
             p.Value = Encoding.ASCII.GetString(text);
         }
@@ -234,12 +251,22 @@ internal sealed partial class EtherNetIp
         int width = FileWidth(type), area = (type << 16) + file, start = element * width + sub * 2;
         if (width == 0 || n == 0 || sub * 2 >= width || start + n > width * 65536) return Result(0x50);
         if (command == 0xA2) return Result(0, Memory.Bytes(area, start, n));
-        if (command == 0xAA && pos + n == body.Length) Memory.Bytes(area, start, n, body[pos..]);
+        if (command == 0xAA && pos + n == body.Length)
+        {
+            // 一次文件写入可能携带多个 ST 元素，先检查每个被修改的长度字。
+            if (type == 0x8D && stLimits.Count != 0)
+                for (int i = (width - sub * 2) % width; i < n; i += width)
+                    if (stLimits.TryGetValue((area, start + i), out int limit) &&
+                        (i + 2 > n || Wire.U16(body, pos + i) > limit)) return Result(0x50);
+            Memory.Bytes(area, start, n, body[pos..]);
+        }
         else if (command == 0xAB && pos + 4 == body.Length && n == 2)
         {
             int mask = Wire.U16(body, pos), value = Wire.U16(body, pos + 2);
             int old = Wire.U16(Memory.Bytes(area, start, 2), 0);
-            Memory.Bytes(area, start, 2, Word((old & ~mask) | (value & mask)));
+            int next = (old & ~mask) | (value & mask);
+            if (stLimits.TryGetValue((area, start), out int limit) && next > limit) return Result(0x50);
+            Memory.Bytes(area, start, 2, Word(next));
         }
         else return Result(0x50);
         return Result(0);

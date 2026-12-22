@@ -48,6 +48,16 @@ public sealed partial class Lab : IAsyncDisposable
         {
             var table = points.Select(x => x.Copy()).ToList();
             if (table.Count > 50000) throw new FormatException("点表不能超过 50000 个点");
+            // 防止短初值在批量添加或导入后扩展出数十亿个元素。
+            long allocated = 0;
+            foreach (var p in table)
+            {
+                if (p.Length <= 0) continue;
+                if (p.Type == "String") allocated += p.Length;
+                else if (p.Type?.EndsWith("Array", StringComparison.Ordinal) == true)
+                    allocated += (long)p.Length * Math.Max(2, Codec.Encode(p.Type[..^5], "0").Length);
+            }
+            if (allocated > 64L * 1024 * 1024) throw new FormatException("点表配置的字符串和数组总容量过大，请减少点位数量或长度");
             HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
             var next = Catalog.NewProtocol(Device.Index);
             if (cpu != null) ((Siemens)next).Attach(cpu);
@@ -71,6 +81,7 @@ public sealed partial class Lab : IAsyncDisposable
     {
         if (string.IsNullOrWhiteSpace(p.Address) || string.IsNullOrWhiteSpace(p.Type) || p.Value == null) throw new FormatException("请填写地址、类型及初始值");
         if (p.Mode is not ("手动" or "随机" or "递增" or "翻转" or "正弦")) throw new FormatException("不支持的变化方式");
+        p.Value = p.FitValue(p.Value);
         if (p.Type.EndsWith("Array") && string.IsNullOrWhiteSpace(p.Value.Trim('[', ']'))) throw new FormatException("数组至少要有一个值");
         if (p.Mode != "手动" && (p.Type.EndsWith("Array") || p.Type == "String")) throw new FormatException("字符串和数组请使用手动方式");
         if (p.Mode != "手动" && (p.Maximum < p.Minimum || !double.IsFinite(p.Step))) throw new FormatException("请检查范围和步长");
@@ -90,7 +101,7 @@ public sealed partial class Lab : IAsyncDisposable
         Validate(changed);
         lock (Device.Sync)
         {
-            if (point.Address != changed.Address || point.Type != changed.Type) throw new InvalidOperationException("地址或类型变更需重建点表");
+            if (point.Address != changed.Address || point.Type != changed.Type || point.Length != changed.Length) throw new InvalidOperationException("地址、类型或长度变更需重建点表");
             var previous = point.Value;
             point.Value = changed.Value;
             try { protocol.Apply(Device, point); }

@@ -22,6 +22,37 @@ public sealed class PointValue
     public string Address { get; set; } = "";
     public string Type { get; set; } = "Int16";
     public string Value { get; set; } = "0";
+    // 字符串按字节、数组按元素计。未指定时保留旧点表的协议容量或原数组大小。
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Length { get; set; }
+
+    public int ElementCount() => Value.Trim('[', ']').Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length;
+
+    internal string FitValue(string input)
+    {
+        if (Length is < 0 or > 65535) throw new FormatException($"{Address} 的长度必须为 1 至 65535");
+        if (Length == 0) return input;
+        if (Type == "String")
+        {
+            int bytes = Encoding.UTF8.GetByteCount(input);
+            if (bytes > Length) throw new FormatException($"{Address} 的字符串占用 {bytes} 字节，超出配置长度 {Length}");
+            return input;
+        }
+        if (!Type.EndsWith("Array", StringComparison.Ordinal))
+        {
+            if (Length != 1) throw new FormatException($"{Address} 的标量长度只能为 1");
+            return input;
+        }
+
+        string body = input.Trim();
+        if (body.StartsWith('[') && body.EndsWith(']')) body = body[1..^1].Trim();
+        string[] items = body.Length == 0 ? [] : body.Split(',', StringSplitOptions.TrimEntries);
+        if (items.Length > Length) throw new FormatException($"{Address} 有 {items.Length} 个元素，超出数组长度 {Length}");
+        if (items.Any(string.IsNullOrEmpty)) throw new FormatException($"{Address} 存在空元素，请用逗号分隔有效值");
+        if (items.Length == Length) return body;
+        string zero = Type == "BoolArray" ? "False" : "0";
+        return string.Join(",", items.Concat(Enumerable.Repeat(zero, Length - items.Length)));
+    }
     public string Mode { get; set; } = "手动";
     public double Minimum { get; set; }
     public double Maximum { get; set; } = 100;
@@ -102,7 +133,7 @@ public sealed class Device(int index)
         lock (Sync)
         {
             var p = Find(address);
-            if (p != null) p.Value = value;
+            if (p != null) p.Value = p.FitValue(value);
             else if (Points.Count < 50000) Add(address, "String", value);
         }
     }

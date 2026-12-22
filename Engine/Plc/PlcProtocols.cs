@@ -56,19 +56,32 @@ internal sealed class Image
         return data;
     }
 
+    public static void CheckAscii(PointValue p)
+    {
+        if (p.Length <= 0) return;
+        if (p.Value.Length > p.Length) throw new FormatException($"字符串 {p.Address} 超出容量 {p.Length}");
+        if (!p.Value.All(char.IsAscii)) throw new FormatException($"字符串 {p.Address} 仅支持 ASCII 字符");
+    }
+
     public void Sync(PointValue p, bool write, int area, int bitIndex, bool big = false,
-        bool s7 = false, bool expandBits = false, int strLength = 82)
+        bool s7 = false, bool expandBits = false, int strLength = 0)
     {
         bool booleans = p.Type.StartsWith("Bool", StringComparison.OrdinalIgnoreCase);
         bool str = p.Type.Equals("String", StringComparison.OrdinalIgnoreCase);
         byte[] data;
         if (str)
         {
+            // S7、ADS 的协议容量由调用处给出。旧的 MC/FINS 点表继续保留 82 字节。
+            if (strLength == 0) strLength = p.Length > 0 ? p.Length : 82;
             data = new byte[strLength + (s7 ? 2 : 0)];
-            var text = Encoding.ASCII.GetBytes(p.Value);
-            int n = Math.Min(text.Length, strLength);
-            if (s7) { data[0] = (byte)strLength; data[1] = (byte)n; }
-            Array.Copy(text, 0, data, s7 ? 2 : 0, n);
+            if (write)
+            {
+                CheckAscii(p);
+                var text = Encoding.ASCII.GetBytes(p.Value);
+                int n = Math.Min(text.Length, strLength);
+                if (s7) { data[0] = (byte)strLength; data[1] = (byte)n; }
+                Array.Copy(text, 0, data, s7 ? 2 : 0, n);
+            }
         }
         else data = Codec.Encode(p.Type, p.Value, big);
 

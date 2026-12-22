@@ -41,6 +41,7 @@ if (Enabled("field"))
     await Run("Modbus registers", Registers);
     await Run("动态点表和重连", Stress);
 }
+if (Enabled("length")) await Run("点位长度与旧点表", PointLengthChecks.RunAsync);
 if (Enabled("plc")) await Run("PLC", PlcChecks.RunAsync);
 if (Enabled("program")) await Run("PLC 程序运行与 S7 回环", ProgramChecks.RunAsync);
 if (Enabled("native")) await Run("Native", NativeChecks.RunAsync);

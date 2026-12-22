@@ -70,7 +70,7 @@ sealed class Snmp : Protocol
                 {
                     try
                     {
-                        var text = v.Data.ToString()!;
+                        var text = p.FitValue(v.Data.ToString()!);
                         if (p.Type != "String") _ = Codec.Encode(p.Type, text);
                         updates.Add((p, text)); result.Add(v);
                     }
