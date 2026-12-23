@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../Samples/*.ipcsim" Link="Samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="IPC.Plc.Drivers" Version="1.0.1" />
     <ProjectReference Include="../Engine/Engine.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@
   <ItemGroup>
     <None Include="../Samples/*.ipcsim" Link="Samples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Engine/Engine.csproj" />
-    <PackageReference Include="IPC.Plc.Core" Version="1.0.0" />
+    <PackageReference Include="IPC.Plc.Core" Version="1.0.1" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 </Project>
