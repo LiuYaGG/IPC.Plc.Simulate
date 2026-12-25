@@ -1,10 +1,14 @@
 # IPC.Plc.Simulate
 
-IPC.Plc.Simulate 是一款基于 .NET 8 和 WinForms 的 Windows x64 工业设备模拟器。没有实体 PLC 时，可以用它配合 **IPCClient、IPCClient.Framework 或 IPC Gateway** 测试连接、点位读写、批量采集和断线重连。
+IPC.Plc.Simulate 个人版是一款基于 .NET 8 和 WinForms 的 Windows x64 工业设备模拟器。没有实体 PLC 时，可以用它配合 **IPCClient、IPCClient.Framework 或 IPC Gateway** 测试连接、点位读写、批量采集和断线重连。
 
 顶部 12 个页签共提供 64 个协议选项。不同协议可以同时运行，切换页签后，已经启动的设备会继续在后台工作。每个窗口中，同一种协议可以启动一个实例。
 
 [GitHub 仓库](https://github.com/LiuYaGG/IPC.Plc.Simulate) · [Gitee 仓库](https://gitee.com/LiuYGG/ipc.-plc.-simulate)
+
+> **IPC.Plc.Simulate Pro 专业版已推出。** 在个人版的基础上，专业版支持同时模拟多台同协议设备、保存完整仿真工程、配置跨设备联动和生产流程，还能回放现场录制的 `.ipcrec` 文件，复现故障前后的点位变化和断线重连过程。
+>
+> 请在微信中搜索并关注公众号 **「.NET 开源码农」** 获取专业版。新电脑首次运行可免费试用 **7 天**。
 
 ![模拟器主窗体与西门子 S7 基础点表](docs/main.png)
 
